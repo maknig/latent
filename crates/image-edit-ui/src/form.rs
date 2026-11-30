@@ -3,6 +3,7 @@
 //! across sections and all dropdowns, sliders and fields end at the same edge.
 
 use egui::{ComboBox, DragValue, Grid, Label, Response, RichText, Slider, TextEdit, Ui};
+use latent_i18n::{tr_fmt, tr_str};
 use std::ops::RangeInclusive;
 
 /// Width of the label column in every form. Longer labels are shortened, never wider, so the
@@ -130,7 +131,7 @@ impl Form<'_> {
         self.ui.allocate_ui_with_layout(
             egui::vec2(LABEL_W, height),
             egui::Layout::left_to_right(egui::Align::Center),
-            |ui| ui.add(Label::new(text).truncate()),
+            |ui| ui.add(Label::new(tr_str(text)).truncate()),
         );
     }
 
@@ -193,8 +194,12 @@ impl Form<'_> {
                     });
                 let reset = reset_on_double_click(value, opts.default, double_clicked);
                 let hover = match opts.default {
-                    Some(d) => format!("{hover}\nDouble-click: reset to {}", opts.format(d)),
-                    None => hover.to_string(),
+                    Some(d) => format!(
+                        "{}\n{}",
+                        tr_str(hover),
+                        tr_fmt!("Double-click: reset to {value}", value = opts.format(d))
+                    ),
+                    None => tr_str(hover).to_string(),
                 };
                 response.on_hover_text(hover).changed() || reset
             })
@@ -225,7 +230,10 @@ impl Form<'_> {
 
     /// A checkbox row: the label in the label column, `text` next to the box.
     pub fn check(&mut self, label: &str, text: &str, value: &mut bool, hover: &str) -> Response {
-        self.row(label, |ui, _| ui.checkbox(value, text).on_hover_text(hover))
+        self.row(label, |ui, _| {
+            ui.checkbox(value, tr_str(text))
+                .on_hover_text(tr_str(hover))
+        })
     }
 
     /// A read-only value that is shortened to fit, with the full text on hover.
@@ -313,9 +321,9 @@ fn button_cells(ui: &mut Ui, buttons: &[Btn]) -> (Option<usize>, Vec<egui::Rect>
         let mut rects = vec![];
         for (i, (column, b)) in columns.iter_mut().zip(buttons).enumerate() {
             let text = if b.primary {
-                RichText::new(b.label).strong()
+                RichText::new(tr_str(b.label)).strong()
             } else {
-                RichText::new(b.label)
+                RichText::new(tr_str(b.label))
             };
             let width = column.available_width();
             let response = column.add_enabled(
@@ -325,7 +333,7 @@ fn button_cells(ui: &mut Ui, buttons: &[Btn]) -> (Option<usize>, Vec<egui::Rect>
             let response = if b.hover.is_empty() {
                 response
             } else {
-                response.on_hover_text(b.hover)
+                response.on_hover_text(tr_str(b.hover))
             };
             rects.push(response.rect);
             if response.clicked() {

@@ -3,6 +3,7 @@
 //! Needs `face-detect.onnx` and `face-embed.onnx` (+ `.json`) in `<archive>/models/`.
 use crate::images::Thumbs;
 use eframe::egui;
+use latent_i18n::{tr, tr_fmt};
 use latent_vision::{
     embed_faces, face_crop_path, find_kind, save_crops, FaceDetector, FaceStore, OnnxModel,
     FACE_MATCH,
@@ -216,7 +217,7 @@ fn job(
 impl People {
     pub fn task(&self) -> Option<crate::task::TaskInfo> {
         self.progress.map(|p| crate::task::TaskInfo {
-            label: "Scanning faces",
+            label: tr("Scanning faces"),
             progress: Some(p),
             cancel: self.cancel.clone(),
         })
@@ -361,7 +362,7 @@ impl People {
             .iter()
             .filter_map(|g| Some((g.person?, g.name.clone())))
             .collect();
-        egui::Window::new("People")
+        egui::Window::new(tr("People"))
             .open(&mut open)
             .default_width(6.0 * (CROP + 8.0) + 80.0)
             .default_height(480.0)
@@ -373,17 +374,19 @@ impl People {
                                 .desired_width(200.0)
                                 .text(format!("{d} / {t}")),
                         );
-                        if ui.button("Stop").clicked() {
+                        if ui.button(tr("Stop")).clicked() {
                             self.cancel.store(true, Ordering::Relaxed);
                         }
                     }
                     None => {
-                        if ui.button("Scan archive").clicked() {
+                        if ui.button(tr("Scan archive")).clicked() {
                             rescan = true;
                         }
-                        ui.weak(format!(
-                            "{faces} face(s), {} named, {loose} without a group",
-                            named.len()
+                        ui.weak(tr_fmt!(
+                            "{faces} face(s), {named} named, {loose} without a group",
+                            faces = faces,
+                            named = named.len(),
+                            loose = loose
                         ));
                     }
                 });
@@ -397,27 +400,31 @@ impl People {
                         for (gi, g) in self.groups.iter_mut().enumerate() {
                             ui.horizontal(|ui| {
                                 if g.loose {
-                                    ui.strong("Without a group");
-                                    ui.weak(format!(
-                                        "{} face(s): right-click a face to name it",
-                                        g.faces.len()
+                                    ui.strong(tr("Without a group"));
+                                    ui.weak(tr_fmt!(
+                                        "{n} face(s): right-click a face to name it",
+                                        n = g.faces.len()
                                     ));
                                     return;
                                 }
                                 let resp = ui.add(
                                     egui::TextEdit::singleline(&mut g.name)
-                                        .hint_text("Name")
+                                        .hint_text(tr("Name"))
                                         .desired_width(140.0),
                                 );
                                 let enter = resp.lost_focus()
                                     && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                                if ui.button("Set name").clicked() || enter {
+                                if ui.button(tr("Set name")).clicked() || enter {
                                     name = Some(gi);
                                 }
-                                ui.weak(format!(
-                                    "{} face(s){}",
-                                    g.faces.len(),
-                                    if g.person.is_some() { "" } else { " (unnamed)" }
+                                ui.weak(tr_fmt!(
+                                    "{n} face(s){unnamed}",
+                                    n = g.faces.len(),
+                                    unnamed = if g.person.is_some() {
+                                        ""
+                                    } else {
+                                        tr(" (unnamed)")
+                                    }
                                 ));
                             });
                             ui.horizontal_wrapped(|ui| {
@@ -445,15 +452,15 @@ impl People {
                                     if g.person.is_some() || g.loose {
                                         resp.context_menu(|ui| {
                                             if g.person.is_some()
-                                                && ui.button("Not this person").clicked()
+                                                && ui.button(tr("Not this person")).clicked()
                                             {
                                                 moved = Some((gi, fi, Target::Loose));
                                                 ui.close_menu();
                                             }
-                                            ui.menu_button("This is...", |ui| {
+                                            ui.menu_button(tr("This is..."), |ui| {
                                                 let edit = ui.add(
                                                     egui::TextEdit::singleline(new_name)
-                                                        .hint_text("New person...")
+                                                        .hint_text(tr("New person..."))
                                                         .desired_width(140.0),
                                                 );
                                                 let enter = edit.lost_focus()
@@ -491,9 +498,9 @@ impl People {
                                 }
                                 if g.faces.len() > SHOWN {
                                     let label = if g.expanded {
-                                        "Show fewer".to_string()
+                                        tr("Show fewer").to_string()
                                     } else {
-                                        format!("Show all ({})", g.faces.len())
+                                        tr_fmt!("Show all ({n})", n = g.faces.len())
                                     };
                                     if ui.button(label).clicked() {
                                         g.expanded = !g.expanded;
@@ -504,7 +511,7 @@ impl People {
                         }
                         if self.groups.is_empty() && self.progress.is_none() && self.error.is_none()
                         {
-                            ui.weak("No groups yet. Scan the archive to find faces.");
+                            ui.weak(tr("No groups yet. Scan the archive to find faces."));
                         }
                     });
             });

@@ -1,6 +1,7 @@
 //! "Auto tags": runs `latent_vision::suggest_tags` for one image on a background thread.
 use crate::task::TaskInfo;
 use eframe::egui;
+use latent_i18n::tr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -88,7 +89,7 @@ impl Tagger {
 
     pub fn task(&self) -> Option<TaskInfo> {
         self.running.then(|| TaskInfo {
-            label: "Suggesting tags",
+            label: tr("Suggesting tags"),
             progress: self.progress,
             cancel: self.cancel.clone(),
         })

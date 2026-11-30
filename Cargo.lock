@@ -2146,6 +2146,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "latent-i18n"
+version = "0.1.0"
+
+[[package]]
 name = "latent-image-edit"
 version = "0.1.0"
 dependencies = [
@@ -2159,6 +2163,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "image",
+ "latent-i18n",
  "latent-image-edit",
  "serde",
  "tempfile",
@@ -2192,6 +2197,7 @@ dependencies = [
  "image",
  "latent-data",
  "latent-engine",
+ "latent-i18n",
  "latent-image-edit",
  "latent-image-edit-ui",
  "latent-schema",

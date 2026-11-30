@@ -17,6 +17,7 @@ fn main() {
                 canvas,
                 eframe::WebOptions::default(),
                 Box::new(|cc| {
+                    latent_ui::init_language(cc.storage);
                     // Prefer the autosaved archive in localStorage, else the sample schema.
                     let saved = cc
                         .storage

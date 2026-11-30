@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Rust port of the Qt/C++ analog-film archive app in `../filmarchiv`. It is schema-driven, has no database, and the UI is egui (eframe/egui 0.31) with a native and a wasm build. Table and field labels come from the schema (default schema: German, e.g. Rollfilme, Datum, Kamera); the app's own buttons and labels are English for now, German is planned for all of them later.
+Rust port of the Qt/C++ analog-film archive app in `../filmarchiv`. It is schema-driven, has no database, and the UI is egui (eframe/egui 0.31) with a native and a wasm build. Table and field labels come from the schema (default schema: German, e.g. Rollfilme, Datum, Kamera); the app's own buttons and labels are English or German (View > Language, stored in eframe storage, default English).
 
 ## Layout
 
@@ -9,6 +9,7 @@ Cargo workspace (resolver 2):
 - `crates/schema` (`latent-schema`): `Schema`, `Table` (optional `role`: `TableRole::Film` / `Enlargement`), `Field`, `FieldType` (Id, Int, Float, Bool, Date, Time, Text, Enum, Images, ImageRef). JSON in/out and validation.
 - `crates/data` (`latent-data`): `Value`, `Row`, `TableData`, `Store`, CSV/JSON I/O. The `fs` module has atomic save, `import_image` and unused-image listing.
 - `crates/engine` (`latent-engine`): `Engine` (insert/update/delete, undo/redo) and `view(table, &Query)`. `Query` has sort, search, column filters, enum equals and ranges.
+- `crates/i18n` (`latent-i18n`): `Lang`, global `set_lang`/`lang`, `tr("English text")`, `tr_str` (non-literals), `tr_fmt!("… {n}", n = x)`. The English text is the key; the German table is `src/de.rs` (sorted, checked by a test); a missing entry falls back to English. New UI text needs a German entry there. Schema labels and archive data are not translated.
 - `crates/ui` (`latent-ui`): the egui `App` (`lib.rs`), thumbnails (`images.rs`) and the dark theme (`apply_theme`).
 - `crates/image-edit` (`latent-image-edit`): pixel code without UI, native-only: 16-bit `RawImage`, `tone::Adjust` (exposure, black/white, midtones, contrast, darks, whites, warmth, tint, saturation), `clarity`, `sharpen`, `heal` (dust), crop/rotate, TIFF/PNG/JPEG I/O. Copied from `../latent-scan/crates/latent-image-edit` (keep both in sync).
 - `crates/image-edit-ui` (`latent-image-edit-ui`): egui parts of it, native-only: `editor` (`Edits`, `EditorState` with the 2048 px 16-bit preview, the "latest wins" render thread and heal cache, `apply_file`, `load_async` / `apply_async`), `sliders` (grouped sliders, preset row), `presets`, `form`, `histogram`, `preview`, `edit` (`.originals` backup/restore). Copied from latent-scan's `latent-image-edit-ui` minus its editor window and canvas (the image view here draws the picture and overlays itself); keep in sync.

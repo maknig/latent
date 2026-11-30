@@ -3,13 +3,14 @@
 use crate::form::{form, form_buttons, Btn, Form, SliderOpts};
 use crate::presets::{Preset, PresetUi};
 use egui::{RichText, Ui};
+use latent_i18n::{tr, tr_fmt, tr_str};
 use latent_image_edit::clarity::Clarity;
 use latent_image_edit::sharpen::Sharpen;
 use latent_image_edit::tone::Adjust;
 
 /// A collapsing section, open by default; egui remembers its state.
 pub fn section(ui: &mut Ui, title: &str, body: impl FnOnce(&mut Ui)) {
-    egui::CollapsingHeader::new(RichText::new(title).strong())
+    egui::CollapsingHeader::new(RichText::new(tr_str(title)).strong())
         .default_open(true)
         .show(ui, body);
 }
@@ -26,7 +27,7 @@ pub fn preset_row(
     let shown = if p.presets.get(&p.name).is_some() {
         p.name.clone()
     } else {
-        "Choose…".to_string()
+        tr("Choose…").to_string()
     };
     form(ui, id, |f| {
         f.combo("Preset", "preset-choice", shown, |ui| {
@@ -221,12 +222,12 @@ fn group(ui: &mut Ui, id: &str, title: &str, dirty: bool, body: impl FnOnce(&mut
     );
     state
         .show_header(ui, |ui| {
-            ui.label(RichText::new(title).strong());
+            ui.label(RichText::new(tr_str(title)).strong());
             if dirty {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     reset = ui
                         .small_button("⟲")
-                        .on_hover_text(format!("Reset {title}"))
+                        .on_hover_text(tr_fmt!("Reset {title}", title = tr_str(title)))
                         .clicked();
                 });
             }

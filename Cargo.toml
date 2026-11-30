@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/schema", "crates/data", "crates/engine", "crates/ui", "crates/vision", "crates/image-edit", "crates/image-edit-ui", "apps/desktop", "apps/web", "apps/import"]
+members = ["crates/schema", "crates/data", "crates/engine", "crates/ui", "crates/vision", "crates/image-edit", "crates/image-edit-ui", "crates/i18n", "apps/desktop", "apps/web", "apps/import"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -15,6 +15,7 @@ image = { version = "0.25", default-features = false, features = ["tiff", "png",
 
 latent-image-edit = { path = "crates/image-edit" }
 latent-image-edit-ui = { path = "crates/image-edit-ui" }
+latent-i18n = { path = "crates/i18n" }
 
 # Image decoding and egui are far too slow unoptimised; keep our own code debuggable.
 [profile.dev]

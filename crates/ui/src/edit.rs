@@ -5,6 +5,7 @@
 //! Rotate is not part of the edits: it rewrites the file at once, outside this mode.
 
 use eframe::egui;
+use latent_i18n::{tr, tr_fmt};
 use latent_image_edit::RawImage;
 use latent_image_edit_ui::editor::{self, EditorState, Edits, FULL};
 use latent_image_edit_ui::form::{form, form_buttons, Btn};
@@ -31,10 +32,10 @@ pub struct Marks {
 /// picture.
 pub fn marks_row(ui: &mut egui::Ui, marks: &mut Marks, colour: bool) {
     ui.horizontal(|ui| {
-        ui.checkbox(&mut marks.black, "Black");
-        ui.checkbox(&mut marks.white, "White");
-        ui.add_enabled(colour, egui::Checkbox::new(&mut marks.gray, "Gray"))
-            .on_hover_text("The most neutral spot of the picture");
+        ui.checkbox(&mut marks.black, tr("Black"));
+        ui.checkbox(&mut marks.white, tr("White"));
+        ui.add_enabled(colour, egui::Checkbox::new(&mut marks.gray, tr("Gray")))
+            .on_hover_text(tr("The most neutral spot of the picture"));
     });
 }
 
@@ -187,8 +188,10 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
     let can = s.can_edit();
     let cropping = s.state.edits.crop.is_some();
     if ui
-        .add_enabled(can, egui::SelectableLabel::new(cropping, "Crop"))
-        .on_hover_text("Drag on the image to cut off borders; Apply writes the crop")
+        .add_enabled(can, egui::SelectableLabel::new(cropping, tr("Crop")))
+        .on_hover_text(tr(
+            "Drag on the image to cut off borders; Apply writes the crop",
+        ))
         .clicked()
     {
         s.state.edits.crop = if cropping { None } else { Some(FULL) };
@@ -196,8 +199,10 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
         s.gray_tool = false;
     }
     if ui
-        .add_enabled(can, egui::SelectableLabel::new(s.state.dust, "Dust"))
-        .on_hover_text("Click or drag over dust and scratches to mark them; Apply heals them")
+        .add_enabled(can, egui::SelectableLabel::new(s.state.dust, tr("Dust")))
+        .on_hover_text(tr(
+            "Click or drag over dust and scratches to mark them; Apply heals them",
+        ))
         .clicked()
     {
         s.state.dust = !s.state.dust;
@@ -210,9 +215,11 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
     if ui
         .add_enabled(
             can && colour,
-            egui::SelectableLabel::new(s.gray_tool, "Gray"),
+            egui::SelectableLabel::new(s.gray_tool, tr("Gray")),
         )
-        .on_hover_text("Click a neutral gray area of the picture to remove the colour cast")
+        .on_hover_text(tr(
+            "Click a neutral gray area of the picture to remove the colour cast",
+        ))
         .clicked()
     {
         s.gray_tool = !s.gray_tool;
@@ -225,9 +232,9 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
     if ui
         .add_enabled(
             can && colour && marker.is_some(),
-            egui::Button::new("Gray from marker"),
+            egui::Button::new(tr("Gray from marker")),
         )
-        .on_hover_text("Remove the colour cast at the Gray marker")
+        .on_hover_text(tr("Remove the colour cast at the Gray marker"))
         .clicked()
     {
         if let Some((u, v)) = marker {
@@ -235,16 +242,19 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
         }
     }
     if s.state.dust {
-        ui.label("Size");
+        ui.label(tr("Size"));
         ui.add(egui::Slider::new(brush, BRUSH).show_value(false));
         let marked = !s.state.edits.spots.is_empty();
-        if ui.add_enabled(marked, egui::Button::new("Undo")).clicked() {
+        if ui
+            .add_enabled(marked, egui::Button::new(tr("Undo")))
+            .clicked()
+        {
             s.state.edits.spots.pop();
         }
         if ui
             .add_enabled(
                 marked,
-                egui::Button::new(format!("Clear ({})", s.state.edits.spots.len())),
+                egui::Button::new(tr_fmt!("Clear ({n})", n = s.state.edits.spots.len())),
             )
             .clicked()
         {
@@ -255,13 +265,15 @@ pub fn tools(ui: &mut egui::Ui, s: &mut Session, brush: &mut f32) -> bool {
     let apply = ui
         .add_enabled(
             can && s.dirty(),
-            egui::Button::new(egui::RichText::new("Apply").strong()).fill(ACCENT),
+            egui::Button::new(egui::RichText::new(tr("Apply")).strong()).fill(ACCENT),
         )
-        .on_hover_text("Write the edits to the file (the original is backed up first)")
+        .on_hover_text(tr(
+            "Write the edits to the file (the original is backed up first)",
+        ))
         .clicked();
     if ui
-        .add_enabled(s.dirty(), egui::Button::new("Revert"))
-        .on_hover_text("Throw the unsaved edits away")
+        .add_enabled(s.dirty(), egui::Button::new(tr("Revert")))
+        .on_hover_text(tr("Throw the unsaved edits away"))
         .clicked()
     {
         s.revert();
@@ -285,24 +297,24 @@ pub fn side_column(
     let st = &s.state;
     let mut line = vec![];
     if let Some(busy) = st.busy {
-        line.push(format!("{busy}…"));
+        line.push(format!("{}…", tr(busy)));
     } else if st.dirty() {
-        line.push("unsaved edits".to_string());
+        line.push(tr("unsaved edits").to_string());
     }
     if st.file_size[0] > 0 {
         line.push(format!("{} × {}", st.file_size[0], st.file_size[1]));
     }
     if st.rendering() {
-        line.push("rendering…".to_string());
+        line.push(tr("rendering…").to_string());
     }
     if !st.edits.spots.is_empty() {
-        line.push(format!("{} dust spots", st.edits.spots.len()));
+        line.push(tr_fmt!("{n} dust spots", n = st.edits.spots.len()));
     }
     if st.has_original {
-        line.push("backup exists".into());
+        line.push(tr("backup exists").into());
     }
     if !st.editable {
-        line.push("view only (TIFF, PNG and JPEG can be edited)".into());
+        line.push(tr("view only (TIFF, PNG and JPEG can be edited)").into());
     }
     ui.weak(line.join(" · "));
     if let Some(e) = &st.error {

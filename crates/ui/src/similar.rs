@@ -3,6 +3,7 @@
 use crate::images::Thumbs;
 use crate::task::TaskInfo;
 use eframe::egui;
+use latent_i18n::tr;
 use latent_vision::{EmbeddingCache, Model, OnnxModel};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -141,7 +142,7 @@ fn job(
 impl Similar {
     pub fn task(&self) -> Option<TaskInfo> {
         self.progress.map(|p| TaskInfo {
-            label: "Finding similar",
+            label: tr("Finding similar"),
             progress: Some(p),
             cancel: self.cancel.clone(),
         })
@@ -190,7 +191,7 @@ impl Similar {
         }
         let mut open = true;
         if let Some((query, matches)) = &self.result {
-            egui::Window::new("Similar images")
+            egui::Window::new(tr("Similar images"))
                 .open(&mut open)
                 .resizable(false)
                 .show(ctx, |ui| {
@@ -220,7 +221,7 @@ impl Similar {
                                     clicked = Some(query.clone());
                                 }
                                 ui.vertical(|ui| {
-                                    ui.strong("Query image");
+                                    ui.strong(tr("Query image"));
                                     ui.label(film_label(query).unwrap_or_else(|| query.clone()));
                                 });
                             });
@@ -268,11 +269,11 @@ impl Similar {
             self.result = None;
         }
         if let Some(e) = self.error.clone() {
-            egui::Window::new("Similar images")
+            egui::Window::new(tr("Similar images"))
                 .collapsible(false)
                 .show(ctx, |ui| {
                     ui.label(e);
-                    if ui.button("Close").clicked() {
+                    if ui.button(tr("Close")).clicked() {
                         self.error = None;
                     }
                 });

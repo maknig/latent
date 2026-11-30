@@ -74,5 +74,12 @@ fn main() -> eframe::Result {
     if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) {
         options.viewport = options.viewport.with_icon(icon);
     }
-    eframe::run_native("Latent", options, Box::new(|_| Ok(Box::new(app))))
+    eframe::run_native(
+        "Latent",
+        options,
+        Box::new(|cc| {
+            latent_ui::init_language(cc.storage);
+            Ok(Box::new(app))
+        }),
+    )
 }

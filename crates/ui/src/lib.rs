@@ -3,6 +3,7 @@ use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use latent_data::{default_value, format_value, parse_value, Store, TableData, Value};
 use latent_engine::{Engine, Query};
+use latent_i18n::{lang, set_lang, tr, tr_fmt, Lang};
 #[cfg(not(target_arch = "wasm32"))]
 use latent_schema::TableRole;
 use latent_schema::{Field, FieldType};
@@ -248,14 +249,14 @@ fn image_ref_editor(
     }
     ui.vertical(|ui| {
         ui.label(if text.trim().is_empty() {
-            "(none)"
+            tr("(none)")
         } else {
             text.trim()
         });
         ui.horizontal(|ui| {
-            choose = ui.button("Choose...").clicked();
+            choose = ui.button(tr("Choose...")).clicked();
             if ui
-                .add_enabled(!text.is_empty(), egui::Button::new("Clear"))
+                .add_enabled(!text.is_empty(), egui::Button::new(tr("Clear")))
                 .clicked()
             {
                 text.clear();
@@ -396,7 +397,7 @@ impl App {
             .copy
             .as_ref()
             .map(|(done, total, cancel)| task::TaskInfo {
-                label: "Copying images",
+                label: tr("Copying images"),
                 progress: Some((done.load(Ordering::Relaxed), *total)),
                 cancel: cancel.clone(),
             });
@@ -517,7 +518,8 @@ impl App {
                 }
             };
             if f.required && v == Value::Null && f.ty != FieldType::Id {
-                form.errors.push(format!("'{}' is required", f.label()));
+                form.errors
+                    .push(tr_fmt!("'{label}' is required", label = f.label()));
             }
             if let (Value::Int(_) | Value::Float(_), true) =
                 (&v, f.min.is_some() || f.max.is_some())
@@ -528,7 +530,8 @@ impl App {
                     _ => 0.0,
                 };
                 if f.min.is_some_and(|m| x < m) || f.max.is_some_and(|m| x > m) {
-                    form.errors.push(format!("'{}' out of range", f.label()));
+                    form.errors
+                        .push(tr_fmt!("'{label}' out of range", label = f.label()));
                 }
             }
             values.push(v);
@@ -582,7 +585,7 @@ impl App {
             }
             let _ = tx.send(match (s, d) {
                 (Some(s), Some(d)) => Msg::Open(s, d),
-                _ => Msg::Error("select both the .schema.json and .data.json file".into()),
+                _ => Msg::Error(tr("select both the .schema.json and .data.json file").into()),
             });
             ctx.request_repaint();
         });
@@ -628,24 +631,29 @@ impl App {
         let (mut open, mut create) = (true, false);
         // A schema card is a fixed sheet layout: no orientation, title or column choice.
         let fixed = o.layout == print::Layout::Cards && t.card.is_some();
-        egui::Window::new("Print")
+        egui::Window::new(tr("Print"))
             .open(&mut open)
             .collapsible(false)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut o.layout, print::Layout::Table, "Table");
-                    ui.radio_value(&mut o.layout, print::Layout::Cards, "Cards");
+                    ui.radio_value(&mut o.layout, print::Layout::Table, tr("Table"));
+                    ui.radio_value(&mut o.layout, print::Layout::Cards, tr("Cards"));
                 });
-                ui.add_enabled(!fixed, egui::Checkbox::new(&mut o.landscape, "Landscape"));
+                ui.add_enabled(
+                    !fixed,
+                    egui::Checkbox::new(&mut o.landscape, tr("Landscape")),
+                );
                 ui.add_enabled(
                     self.selected.is_some(),
-                    egui::Checkbox::new(&mut o.selected_only, "Selected row only"),
+                    egui::Checkbox::new(&mut o.selected_only, tr("Selected row only")),
                 );
                 if fixed {
-                    ui.label("Film sheet layout from the schema (portrait, fixed size).");
+                    ui.label(tr(
+                        "Film sheet layout from the schema (portrait, fixed size).",
+                    ));
                 } else {
                     ui.horizontal(|ui| {
-                        ui.label("Title");
+                        ui.label(tr("Title"));
                         ui.text_edit_singleline(&mut o.title);
                     });
                 }
@@ -667,7 +675,7 @@ impl App {
                 create = ui
                     .add_enabled(
                         fixed || !o.columns.is_empty(),
-                        egui::Button::new("Create PDF..."),
+                        egui::Button::new(tr("Create PDF...")),
                     )
                     .clicked();
             });
@@ -696,7 +704,7 @@ impl App {
                     let _ = h.write(&pdf).await;
                 }
             });
-            self.status = format!("PDF with {count} row(s) created");
+            self.status = tr_fmt!("PDF with {count} row(s) created", count = count);
         } else if open {
             self.print = Some(o);
         }
@@ -714,9 +722,9 @@ impl App {
                             for r in td.rows {
                                 self.engine.insert(&t.name, r.values);
                             }
-                            self.status = format!("Imported {n} rows");
+                            self.status = tr_fmt!("Imported {n} rows", n = n);
                         }
-                        Err(e) => self.status = format!("Import failed: {e}"),
+                        Err(e) => self.status = tr_fmt!("Import failed: {e}", e = e),
                     }
                 }
                 Msg::Open(s, d) => match Store::load(&s, &d) {
@@ -724,9 +732,9 @@ impl App {
                         self.engine = Engine::new(store);
                         self.table = 0;
                         self.selected = None;
-                        self.status = format!("Opened. {}", w.join("; "));
+                        self.status = tr_fmt!("Opened. {w}", w = w.join("; "));
                     }
-                    Err(e) => self.status = format!("Open failed: {e}"),
+                    Err(e) => self.status = tr_fmt!("Open failed: {e}", e = e),
                 },
                 Msg::Error(e) => self.status = e,
                 #[cfg(not(target_arch = "wasm32"))]
@@ -742,11 +750,11 @@ impl App {
             Some(f) => match f(&self.engine.store) {
                 Ok(()) => {
                     self.engine.dirty = false;
-                    "Saved".into()
+                    tr("Saved").into()
                 }
-                Err(e) => format!("Save failed: {e}"),
+                Err(e) => tr_fmt!("Save failed: {e}", e = e),
             },
-            None => "No save target".into(),
+            None => tr("No save target").into(),
         };
     }
 
@@ -768,9 +776,9 @@ impl App {
                 ui.label(text.as_str());
             }
             FieldType::Images => {
-                ui.weak(format!(
-                    "{} image(s), managed in the strip below the table",
-                    text.lines().filter(|l| !l.trim().is_empty()).count()
+                ui.weak(tr_fmt!(
+                    "{n} image(s), managed in the strip below the table",
+                    n = text.lines().filter(|l| !l.trim().is_empty()).count()
                 ));
             }
             FieldType::Enum => {
@@ -878,13 +886,13 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn add_images(&mut self, files: Vec<std::path::PathBuf>) {
         let (Some(id), true) = (self.selected, self.image_field().is_some()) else {
-            self.status = "Select a row first to add images".into();
+            self.status = tr("Select a row first to add images").into();
             return;
         };
         let table = self.table;
         let name = self.engine.store.schema.tables[table].name.clone();
         let (dir, tx) = (self.base_dir.clone(), self.tx.clone());
-        self.status = format!("Copying {} file(s)...", files.len());
+        self.status = tr_fmt!("Copying {n} file(s)...", n = files.len());
         let (done, cancel) = (
             Arc::new(AtomicUsize::new(0)),
             Arc::new(AtomicBool::new(false)),
@@ -922,9 +930,9 @@ impl App {
             self.set_selected_paths(paths);
         }
         self.status = if errs.is_empty() {
-            format!("Copied {n} file(s)")
+            tr_fmt!("Copied {n} file(s)", n = n)
         } else {
-            format!("Copied {n}, failed: {}", errs.join("; "))
+            tr_fmt!("Copied {n}, failed: {errs}", n = n, errs = errs.join("; "))
         };
     }
 
@@ -961,9 +969,9 @@ impl App {
         self.status = match images::rotate_file(&full, turns) {
             Ok(()) => {
                 self.thumbs.invalidate(&full);
-                format!("Rotated {rel}")
+                tr_fmt!("Rotated {rel}", rel = rel)
             }
-            Err(e) => format!("Rotate failed: {e}"),
+            Err(e) => tr_fmt!("Rotate failed: {e}", e = e),
         };
     }
 
@@ -974,9 +982,9 @@ impl App {
         self.status = match latent_image_edit_ui::edit::restore_original(&self.base_dir, &full) {
             Ok(()) => {
                 self.thumbs.invalidate(&full);
-                format!("Restored original of {rel}")
+                tr_fmt!("Restored original of {rel}", rel = rel)
             }
-            Err(e) => format!("Restore failed: {e}"),
+            Err(e) => tr_fmt!("Restore failed: {e}", e = e),
         };
     }
 
@@ -1014,15 +1022,18 @@ impl App {
             .min_height(60.0)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Images").strong());
+                    ui.label(egui::RichText::new(tr("Images")).strong());
                     if ui
-                        .add_enabled(self.selected.is_some(), egui::Button::new("Add images..."))
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::new(tr("Add images...")),
+                        )
                         .clicked()
                     {
                         add = true;
                     }
                     if self.selected.is_none() {
-                        ui.weak("select a row to see its images (or drop files here)");
+                        ui.weak(tr("select a row to see its images (or drop files here)"));
                     }
                 });
                 let size = (ui.available_height() - ui.spacing().scroll.allocated_width() - 4.0)
@@ -1061,23 +1072,23 @@ impl App {
                                         self.selected.map(|row| Preview::new(self.table, row, n));
                                 }
                                 resp.on_hover_text(p).context_menu(|ui| {
-                                    if ui.button("Open large").clicked() {
+                                    if ui.button(tr("Open large")).clicked() {
                                         self.preview = self
                                             .selected
                                             .map(|row| Preview::new(self.table, row, n));
                                         ui.close_menu();
                                     }
                                     if linkable {
-                                        if ui.button("New enlargement").clicked() {
+                                        if ui.button(tr("New enlargement")).clicked() {
                                             new_enl = Some(p.clone());
                                             ui.close_menu();
                                         }
                                         if ui
                                             .add_enabled(
                                                 counts[n] > 0,
-                                                egui::Button::new(format!(
-                                                    "Show enlargements ({})",
-                                                    counts[n]
+                                                egui::Button::new(tr_fmt!(
+                                                    "Show enlargements ({n})",
+                                                    n = counts[n]
                                                 )),
                                             )
                                             .clicked()
@@ -1086,19 +1097,19 @@ impl App {
                                             ui.close_menu();
                                         }
                                     }
-                                    if ui.button("Find similar images").clicked() {
+                                    if ui.button(tr("Find similar images")).clicked() {
                                         find_similar = Some(p.clone());
                                         ui.close_menu();
                                     }
-                                    if ui.button("Rotate left").clicked() {
+                                    if ui.button(tr("Rotate left")).clicked() {
                                         rotate = Some((p.clone(), -1));
                                         ui.close_menu();
                                     }
-                                    if ui.button("Rotate right").clicked() {
+                                    if ui.button(tr("Rotate right")).clicked() {
                                         rotate = Some((p.clone(), 1));
                                         ui.close_menu();
                                     }
-                                    if !is_source && ui.button("Remove").clicked() {
+                                    if !is_source && ui.button(tr("Remove")).clicked() {
                                         remove = Some(n - skip);
                                         ui.close_menu();
                                     }
@@ -1161,12 +1172,12 @@ impl App {
             .filter(|&i| schema.tables[i].role == Some(TableRole::Film))
             .collect();
         let (mut open, mut chosen) = (true, None);
-        egui::Window::new("Choose source image")
+        egui::Window::new(tr("Choose source image"))
             .open(&mut open)
             .default_size([520.0, 420.0])
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Film table");
+                    ui.label(tr("Film table"));
                     egui::ComboBox::from_id_salt("pick_table")
                         .selected_text(schema.tables[pk.table].label())
                         .show_ui(ui, |ui| {
@@ -1217,7 +1228,7 @@ impl App {
                     _ => vec![],
                 };
                 if pk.row.is_some() && paths.is_empty() {
-                    ui.weak("This film has no images.");
+                    ui.weak(tr("This film has no images."));
                 }
                 egui::ScrollArea::horizontal()
                     .id_salt("pick_imgs")
@@ -1268,13 +1279,16 @@ impl App {
             return;
         };
         let (mut delete, mut cancel) = (false, false);
-        egui::Window::new("Delete unused images")
+        egui::Window::new(tr("Delete unused images"))
             .collapsible(false)
             .show(ctx, |ui| {
                 if files.is_empty() {
-                    ui.label("No unused images.");
+                    ui.label(tr("No unused images."));
                 } else {
-                    ui.label(format!("{} file(s) are not used by any row:", files.len()));
+                    ui.label(tr_fmt!(
+                        "{n} file(s) are not used by any row:",
+                        n = files.len()
+                    ));
                     egui::ScrollArea::vertical()
                         .max_height(200.0)
                         .show(ui, |ui| {
@@ -1289,10 +1303,10 @@ impl App {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if files.is_empty() {
-                        cancel = ui.button("OK").clicked();
+                        cancel = ui.button(tr("OK")).clicked();
                     } else {
-                        delete = ui.button("Delete").clicked();
-                        cancel = ui.button("Cancel").clicked();
+                        delete = ui.button(tr("Delete")).clicked();
+                        cancel = ui.button(tr("Cancel")).clicked();
                     }
                 });
             });
@@ -1307,7 +1321,11 @@ impl App {
                 .iter()
                 .filter(|f| std::fs::remove_file(f).is_err())
                 .count();
-            self.status = format!("Deleted {} file(s), {failed} failed", files.len() - failed);
+            self.status = tr_fmt!(
+                "Deleted {n} file(s), {failed} failed",
+                n = files.len() - failed,
+                failed = failed
+            );
         }
         if delete || cancel {
             self.unused = None;
@@ -1483,9 +1501,9 @@ impl App {
             match sess.poll(ctx, &self.base_dir) {
                 Some(Ok(())) => {
                     self.thumbs.invalidate(&full);
-                    self.status = format!("Applied the edits to {rel}");
+                    self.status = tr_fmt!("Applied the edits to {rel}", rel = rel);
                 }
-                Some(Err(e)) => self.status = format!("Apply failed: {e}"),
+                Some(Err(e)) => self.status = tr_fmt!("Apply failed: {e}", e = e),
                 None => {}
             }
         }
@@ -1630,14 +1648,14 @@ impl App {
             ui.set_max_width(view.x + side_w + ui.spacing().item_spacing.x);
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add_enabled(pv.index > 0, egui::Button::new("◀ Back"))
+                    .add_enabled(pv.index > 0, egui::Button::new(tr("◀ Back")))
                     .clicked()
                 {
                     step = -1;
                 }
                 ui.label(format!("{} / {}", pv.index + 1, paths.len()));
                 if ui
-                    .add_enabled(pv.index + 1 < paths.len(), egui::Button::new("Next ▶"))
+                    .add_enabled(pv.index + 1 < paths.len(), egui::Button::new(tr("Next ▶")))
                     .clicked()
                 {
                     step = 1;
@@ -1646,19 +1664,19 @@ impl App {
                 // Buttons zoom around the centre of what is shown.
                 let centre = pv.zoom.map_or([0.5, 0.5], |z| z.center);
                 if ui
-                    .add_enabled(pv.zoom.is_some(), egui::Button::new("Zoom out"))
+                    .add_enabled(pv.zoom.is_some(), egui::Button::new(tr("Zoom out")))
                     .clicked()
                 {
                     latent_image_edit_ui::view::wheel(&mut pv.zoom, 0.8, centre, shape);
                 }
-                if ui.button("Fit").clicked() {
+                if ui.button(tr("Fit")).clicked() {
                     pv.zoom = None;
                 }
                 if ui
                     .add_enabled(
                         pv.zoom
                             .is_none_or(|z| z.zoom < latent_image_edit_ui::view::MAX_ZOOM),
-                        egui::Button::new("Zoom in"),
+                        egui::Button::new(tr("Zoom in")),
                     )
                     .clicked()
                 {
@@ -1674,28 +1692,28 @@ impl App {
                 let shown = real.unwrap_or_else(|| pv.zoom.map_or(1.0, |z| z.zoom));
                 ui.weak(format!("{:.0}%", shown * 100.0));
                 if pv.edit.as_ref().is_some_and(|e| edit_on && e.state.limited) {
-                    ui.weak("preview only")
-                        .on_hover_text("The file is too big to keep at full size in memory");
+                    ui.weak(tr("preview only"))
+                        .on_hover_text(tr("The file is too big to keep at full size in memory"));
                 }
                 ui.separator();
                 if ui
                     .add_enabled(!editing_busy, egui::Button::new("⟲"))
-                    .on_hover_text("Rotate left")
+                    .on_hover_text(tr("Rotate left"))
                     .clicked()
                 {
                     rotate = -1;
                 }
                 if ui
                     .add_enabled(!editing_busy, egui::Button::new("⟳"))
-                    .on_hover_text("Rotate right")
+                    .on_hover_text(tr("Rotate right"))
                     .clicked()
                 {
                     rotate = 1;
                 }
                 ui.separator();
                 if ui
-                    .selectable_label(edit_on, "Edit")
-                    .on_hover_text("Adjust, crop and remove dust")
+                    .selectable_label(edit_on, tr("Edit"))
+                    .on_hover_text(tr("Adjust, crop and remove dust"))
                     .clicked()
                 {
                     toggle_edit = true;
@@ -1706,9 +1724,9 @@ impl App {
                 if ui
                     .add_enabled(
                         has_original && !editing_busy,
-                        egui::Button::new("Restore original"),
+                        egui::Button::new(tr("Restore original")),
                     )
-                    .on_hover_text("Undo crop and other edits")
+                    .on_hover_text(tr("Undo crop and other edits"))
                     .clicked()
                 {
                     restore = true;
@@ -1749,14 +1767,14 @@ impl App {
                     let painter = ui.painter_at(rect);
                     if let Some(m) = markers {
                         if pv.marks.black {
-                            annotate(&painter, picture, m.black, "Black", Mark::Black);
+                            annotate(&painter, picture, m.black, tr("Black"), Mark::Black);
                         }
                         if pv.marks.white {
-                            annotate(&painter, picture, m.white, "White", Mark::White);
+                            annotate(&painter, picture, m.white, tr("White"), Mark::White);
                         }
                         let picked = pv.edit.as_ref().filter(|_| edit_on).and_then(|e| e.gray);
                         if let Some(g) = picked.or(m.gray).filter(|_| pv.marks.gray) {
-                            annotate(&painter, picture, g, "Gray", Mark::Gray);
+                            annotate(&painter, picture, g, tr("Gray"), Mark::Gray);
                         }
                     }
                     if let Some(sess) = pv.edit.as_mut().filter(|_| edit_on) {
@@ -1837,7 +1855,7 @@ impl App {
                     }
                     edit::marks_row(ui, &mut pv.marks, colour);
                     ui.add_space(8.0);
-                    ui.label("Ort");
+                    ui.label(tr("Ort"));
                     commit |= ui
                         .add(
                             egui::TextEdit::singleline(&mut pv.location)
@@ -1845,7 +1863,7 @@ impl App {
                         )
                         .lost_focus();
                     ui.add_space(4.0);
-                    ui.label("Tags");
+                    ui.label(tr("Tags"));
                     commit |= ui
                         .add(
                             egui::TextEdit::multiline(&mut pv.tags)
@@ -1870,9 +1888,9 @@ impl App {
                                     .add_enabled(
                                         !running,
                                         egui::Button::new(if running {
-                                            "Auto tags ..."
+                                            tr("Auto tags ...")
                                         } else {
-                                            "Auto tags"
+                                            tr("Auto tags")
                                         }),
                                     )
                                     .clicked()
@@ -1882,7 +1900,7 @@ impl App {
                                 for (t, s) in &chips {
                                     if ui
                                         .button(format!("{t} {s:.2}"))
-                                        .on_hover_text("Add tag")
+                                        .on_hover_text(tr("Add tag"))
                                         .clicked()
                                     {
                                         add_tag = Some(t.clone());
@@ -1890,7 +1908,7 @@ impl App {
                                 }
                             });
                             if searched && chips.is_empty() && !running {
-                                ui.weak("No new suggestions");
+                                ui.weak(tr("No new suggestions"));
                             }
                             if let Some(e) = &tag_error {
                                 ui.colored_label(egui::Color32::LIGHT_RED, e);
@@ -1968,7 +1986,7 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn discard_notice(&mut self, pv: &mut Preview) {
         if let Some(sess) = pv.edit.take().filter(|e| e.dirty()) {
-            self.status = format!("Discarded unsaved edits of {}", sess.rel);
+            self.status = tr_fmt!("Discarded unsaved edits of {rel}", rel = sess.rel);
         }
     }
 
@@ -2003,7 +2021,7 @@ impl App {
                                 .width(70.0)
                                 .selected_text(a.as_str())
                                 .show_ui(ui, |ui| {
-                                    ui.selectable_value(a, String::new(), "(all)");
+                                    ui.selectable_value(a, String::new(), tr("(all)"));
                                     for o in opts {
                                         ui.selectable_value(a, o.clone(), o);
                                     }
@@ -2019,12 +2037,12 @@ impl App {
                         FieldType::Int | FieldType::Float | FieldType::Date | FieldType::Time => {
                             ui.add(
                                 egui::TextEdit::singleline(a)
-                                    .hint_text("from")
+                                    .hint_text(tr("from"))
                                     .desired_width(60.0),
                             );
                             ui.add(
                                 egui::TextEdit::singleline(b)
-                                    .hint_text("to")
+                                    .hint_text(tr("to"))
                                     .desired_width(60.0),
                             );
                         }
@@ -2036,7 +2054,7 @@ impl App {
                 }
             });
         ui.add_space(6.0);
-        if ui.button("Clear filters").clicked() {
+        if ui.button(tr("Clear filters")).clicked() {
             self.clear_filters();
         }
     }
@@ -2198,8 +2216,21 @@ impl App {
     }
 }
 
+const LANG_KEY: &str = "lang";
+
+/// Restores the saved UI language; call once at startup with `cc.storage`.
+pub fn init_language(storage: Option<&dyn eframe::Storage>) {
+    if let Some(l) = storage
+        .and_then(|s| s.get_string(LANG_KEY))
+        .and_then(|c| Lang::from_code(&c))
+    {
+        set_lang(l);
+    }
+}
+
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        storage.set_string(LANG_KEY, lang().code().to_string());
         if self.persist {
             let (s, d) = self.engine.store.save();
             storage.set_string("schema", s);
@@ -2263,37 +2294,37 @@ impl eframe::App for App {
 
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
-                ui.menu_button("File", |ui| {
-                    if ui.button("Open...").clicked() {
+                ui.menu_button(tr("File"), |ui| {
+                    if ui.button(tr("Open...")).clicked() {
                         self.open_files(ctx);
                         ui.close_menu();
                     }
                     if ui
-                        .add(egui::Button::new("Save").shortcut_text("Ctrl+S"))
+                        .add(egui::Button::new(tr("Save")).shortcut_text("Ctrl+S"))
                         .clicked()
                     {
                         self.save();
                         ui.close_menu();
                     }
-                    if ui.button("Download").clicked() {
+                    if ui.button(tr("Download")).clicked() {
                         self.download();
                         ui.close_menu();
                     }
                     if ui
-                        .add(egui::Button::new("Print...").shortcut_text("Ctrl+P"))
+                        .add(egui::Button::new(tr("Print...")).shortcut_text("Ctrl+P"))
                         .clicked()
                     {
                         self.open_print();
                         ui.close_menu();
                     }
                     ui.separator();
-                    if ui.button("Import CSV...").clicked() {
+                    if ui.button(tr("Import CSV...")).clicked() {
                         self.import_csv(ctx);
                         ui.close_menu();
                     }
                     #[cfg(not(target_arch = "wasm32"))]
                     {
-                        if ui.button("Open archive folder").clicked() {
+                        if ui.button(tr("Open archive folder")).clicked() {
                             let _ = std::process::Command::new(if cfg!(target_os = "macos") {
                                 "open"
                             } else if cfg!(windows) {
@@ -2305,7 +2336,7 @@ impl eframe::App for App {
                             .spawn();
                             ui.close_menu();
                         }
-                        if ui.button("Delete unused images...").clicked() {
+                        if ui.button(tr("Delete unused images...")).clicked() {
                             self.unused = Some(latent_data::fs::unused_images(
                                 &self.engine.store,
                                 &self.base_dir,
@@ -2313,17 +2344,17 @@ impl eframe::App for App {
                             ui.close_menu();
                         }
                     }
-                    if ui.button("Purge orphans").clicked() {
+                    if ui.button(tr("Purge orphans")).clicked() {
                         self.engine.store.purge_orphans();
                         self.engine.dirty = true;
-                        self.status = "Orphans purged".into();
+                        self.status = tr("Orphans purged").into();
                         ui.close_menu();
                     }
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         ui.separator();
                         if ui
-                            .add(egui::Button::new("Quit").shortcut_text("Ctrl+Q"))
+                            .add(egui::Button::new(tr("Quit")).shortcut_text("Ctrl+Q"))
                             .clicked()
                         {
                             self.quit(ctx);
@@ -2331,11 +2362,11 @@ impl eframe::App for App {
                         }
                     }
                 });
-                ui.menu_button("Edit", |ui| {
+                ui.menu_button(tr("Edit"), |ui| {
                     if ui
                         .add_enabled(
                             self.engine.can_undo(),
-                            egui::Button::new("Undo").shortcut_text("Ctrl+Z"),
+                            egui::Button::new(tr("Undo")).shortcut_text("Ctrl+Z"),
                         )
                         .clicked()
                     {
@@ -2345,7 +2376,7 @@ impl eframe::App for App {
                     if ui
                         .add_enabled(
                             self.engine.can_redo(),
-                            egui::Button::new("Redo").shortcut_text("Ctrl+Y"),
+                            egui::Button::new(tr("Redo")).shortcut_text("Ctrl+Y"),
                         )
                         .clicked()
                     {
@@ -2353,17 +2384,25 @@ impl eframe::App for App {
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("View", |ui| {
-                    if ui.button("Filter...").clicked() {
+                ui.menu_button(tr("View"), |ui| {
+                    if ui.button(tr("Filter...")).clicked() {
                         self.show_filters = true;
                         ui.close_menu();
                     }
-                    if ui.button("Clear filters").clicked() {
+                    if ui.button(tr("Clear filters")).clicked() {
                         self.clear_filters();
                         ui.close_menu();
                     }
+                    ui.menu_button(tr("Language"), |ui| {
+                        for l in Lang::ALL {
+                            if ui.selectable_label(lang() == l, l.name()).clicked() {
+                                set_lang(l);
+                                ui.close_menu();
+                            }
+                        }
+                    });
                     #[cfg(not(target_arch = "wasm32"))]
-                    if ui.button("People...").clicked() {
+                    if ui.button(tr("People...")).clicked() {
                         let all = self.all_image_paths();
                         self.people.start(ctx, self.base_dir.clone(), all);
                         ui.close_menu();
@@ -2373,17 +2412,17 @@ impl eframe::App for App {
         });
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui.button("New").clicked() {
+                if ui.button(tr("New")).clicked() {
                     self.open_form(None);
                 }
                 if ui
-                    .add_enabled(self.selected.is_some(), egui::Button::new("Edit"))
+                    .add_enabled(self.selected.is_some(), egui::Button::new(tr("Edit")))
                     .clicked()
                 {
                     self.open_form(self.selected);
                 }
                 if ui
-                    .add_enabled(self.selected.is_some(), egui::Button::new("Delete"))
+                    .add_enabled(self.selected.is_some(), egui::Button::new(tr("Delete")))
                     .clicked()
                 {
                     let name = self.engine.store.schema.tables[self.table].name.clone();
@@ -2392,27 +2431,38 @@ impl eframe::App for App {
                     }
                 }
                 ui.separator();
-                ui.label("Search");
+                ui.label(tr("Search"));
                 ui.text_edit_singleline(&mut self.query.search);
                 let active = self
                     .filters
                     .iter()
                     .any(|(a, b)| !a.is_empty() || !b.is_empty());
                 if ui
-                    .selectable_label(active, if active { "Filter... *" } else { "Filter..." })
+                    .selectable_label(
+                        active,
+                        if active {
+                            tr("Filter... *")
+                        } else {
+                            tr("Filter...")
+                        },
+                    )
                     .clicked()
                 {
                     self.show_filters = true;
                 }
                 let total = self.engine.store.tables[self.table].rows.len();
-                ui.weak(format!("{} of {total} rows", self.ids.len()));
+                ui.weak(tr_fmt!(
+                    "{n} of {total} rows",
+                    n = self.ids.len(),
+                    total = total
+                ));
                 #[cfg(not(target_arch = "wasm32"))]
                 {
                     ui.separator();
-                    ui.selectable_value(&mut self.grid, false, "Table");
-                    ui.selectable_value(&mut self.grid, true, "Grid");
+                    ui.selectable_value(&mut self.grid, false, tr("Table"));
+                    ui.selectable_value(&mut self.grid, true, tr("Grid"));
                     if !self.grid && self.thumb_column() {
-                        ui.checkbox(&mut self.show_thumbs, "Thumbnails");
+                        ui.checkbox(&mut self.show_thumbs, tr("Thumbnails"));
                     }
                 }
             });
@@ -2423,15 +2473,20 @@ impl eframe::App for App {
             let n = self.engine.store.tables[self.table].rows.len();
             ui.horizontal(|ui| {
                 ui.label(format!(
-                    "{n} rows{}  {}  ({:.0} ms/frame)",
-                    if self.engine.dirty { "  (unsaved)" } else { "" },
+                    "{}{}  {}  ({:.0} ms/frame)",
+                    tr_fmt!("{n} rows", n = n),
+                    if self.engine.dirty {
+                        tr("  (unsaved)")
+                    } else {
+                        ""
+                    },
                     self.status,
                     self.frame_ms
                 ));
                 #[cfg(not(target_arch = "wasm32"))]
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     for t in &tasks {
-                        if ui.small_button("Stop").clicked() {
+                        if ui.small_button(tr("Stop")).clicked() {
                             t.cancel.store(true, Ordering::Relaxed);
                         }
                         let bar = match t.progress {
@@ -2509,7 +2564,7 @@ impl eframe::App for App {
         self.sync_filters();
         if self.show_filters {
             let mut open = true;
-            egui::Window::new("Filter")
+            egui::Window::new(tr("Filter"))
                 .open(&mut open)
                 .show(ctx, |ui| self.filter_controls(ui));
             self.show_filters = open;
@@ -2531,7 +2586,7 @@ impl eframe::App for App {
         if let Some(p) = self.similar.show(ctx, &mut self.thumbs, &self.base_dir) {
             match self.locate_image(&p) {
                 Some(pv) => self.preview = Some(pv),
-                None => self.status = "Image not in any row".into(),
+                None => self.status = tr("Image not in any row").into(),
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -2544,7 +2599,7 @@ impl eframe::App for App {
             if let Some(p) = clicked {
                 match self.locate_image(&p) {
                     Some(pv) => self.preview = Some(pv),
-                    None => self.status = "Image not in any row".into(),
+                    None => self.status = tr("Image not in any row").into(),
                 }
             }
         }
@@ -2556,7 +2611,11 @@ impl eframe::App for App {
         if let Some(form) = self.form.as_mut() {
             let t = self.engine.store.schema.tables[self.table].clone();
 
-            let title = if form.id.is_some() { "Edit" } else { "New" };
+            let title = if form.id.is_some() {
+                tr("Edit")
+            } else {
+                tr("New")
+            };
             egui::Window::new(format!("{title}: {}", t.label()))
                 .collapsible(false)
                 .show(ctx, |ui| {
@@ -2593,8 +2652,8 @@ impl eframe::App for App {
                         egui::vec2((right - r.left()).max(0.0), ui.spacing().interact_size.y),
                         egui::Layout::right_to_left(egui::Align::Center),
                         |ui| {
-                            commit = ui.button("OK").clicked();
-                            cancel = ui.button("Cancel").clicked();
+                            commit = ui.button(tr("OK")).clicked();
+                            cancel = ui.button(tr("Cancel")).clicked();
                         },
                     );
                 });
