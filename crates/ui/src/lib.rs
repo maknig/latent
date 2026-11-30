@@ -60,6 +60,8 @@ struct Preview {
     dir: i32,
     /// Height of the side column in the previous frame; the image viewport follows it.
     side_h: f32,
+    /// Size of the image area in the previous frame; follows the window when it is resized.
+    view: Option<egui::Vec2>,
     /// Edit mode: sliders, crop and dust on a 16-bit preview (see [`edit`]). The session keeps
     /// the pending edits while the view is switched back, and ends when another image is shown.
     edit_mode: bool,
@@ -85,6 +87,7 @@ impl Preview {
             shown: None,
             dir: 1,
             side_h: 0.0,
+            view: None,
             edit_mode: false,
             edit: None,
             grab: None,
@@ -1608,7 +1611,10 @@ impl App {
                 .min((ctx.screen_rect().height() - 120.0).max(SIDE_MIN))
         };
         let side_w = if edit_on { edit::SIDE_W } else { SIDE };
-        let view = egui::vec2(edge * LANDSCAPE, edge);
+        let default_view = egui::vec2(edge * LANDSCAPE, edge);
+        let view = pv
+            .view
+            .map_or(default_view, |v| v.max(egui::vec2(320.0, 240.0)));
         self.tagger.poll();
         let chips: Vec<(String, f32)> = match &self.tagger.result {
             Some((q, r)) if *q == rel => {
@@ -1643,9 +1649,12 @@ impl App {
         )
         .id(egui::Id::new("image_preview_v2"))
         .open(&mut open)
-        .auto_sized()
+        .resizable(true)
+        .default_size(egui::vec2(
+            default_view.x + side_w + 24.0,
+            default_view.y + 60.0,
+        ))
         .show(ctx, |ui| {
-            ui.set_max_width(view.x + side_w + ui.spacing().item_spacing.x);
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(pv.index > 0, egui::Button::new(tr("◀ Back")))
@@ -1733,6 +1742,16 @@ impl App {
                 }
             });
             ui.separator();
+            // The image area takes what the window leaves besides the side column.
+            let room = ui.available_size();
+            let wanted = egui::vec2(
+                (room.x - side_w - ui.spacing().item_spacing.x).max(320.0),
+                room.y.max(240.0),
+            );
+            if pv.view.is_none_or(|v| (v - wanted).abs().max_elem() > 1.0) {
+                pv.view = Some(wanted);
+                ctx.request_repaint();
+            }
             ui.horizontal_top(|ui| {
                 ui.allocate_ui(view, |ui| {
                     use latent_image_edit_ui::{canvas, crop, dust};
@@ -1829,7 +1848,7 @@ impl App {
                     ui.label(egui::RichText::new(heading).strong());
                     if edit_on {
                         if let Some(sess) = pv.edit.as_mut() {
-                            let scroll_h = (edge - 190.0).max(200.0);
+                            let scroll_h = (view.y - 190.0).max(200.0);
                             edit::side_column(ui, sess, &mut self.presets, &mut pv.marks, scroll_h);
                         }
                         return;
